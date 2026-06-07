@@ -1,0 +1,13 @@
+{
+  "name": "wc2026-prediction-bot",
+  "version": "1.0.0",
+  "description": "FIFA World Cup 2026 match prediction bot for Discord",
+  "main": "bot.js",
+  "scripts": {
+    "start": "node bot.js"
+  },
+  "dependencies": {
+    "discord.js": "^14.14.1",
+    "dotenv": "^16.4.5"
+  }
+}
