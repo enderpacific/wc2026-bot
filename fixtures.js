@@ -1,5 +1,5 @@
-const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
-const { GROUPS, readDB, getWinner } = require('../data');
+const { SlashCommandBuilder, MessageFlags, EmbedBuilder } = require('discord.js');
+const { GROUPS, readDB, getWinner, isPredictionOpen, timeUntilKickoff } = require('../data');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -19,25 +19,31 @@ module.exports = {
 
   async execute(interaction) {
     await interaction.deferReply();
-
-    const db = readDB();
+    const db     = readDB();
     const filter = interaction.options.getString('group');
     const groups = filter ? GROUPS.filter(g => g.g === filter) : GROUPS;
-
-    // With 12 groups Discord embed field limit (25) means we show 2 groups per embed
-    // or filter to one group. For all groups we send multiple embeds.
     const embeds = [];
 
     for (const { g, teams, matches } of groups) {
       const lines = matches.map(m => {
         const res    = db.results[m.id];
         const winner = res ? getWinner(res.home, res.away) : null;
-        let status   = '`TBD`';
+        const open   = isPredictionOpen(m);
+
+        // Status line
+        let status;
         if (res) {
           const wl = winner === 'home' ? `${m.home} win` : winner === 'away' ? `${m.away} win` : 'Draw';
           status = `**${res.home}–${res.away}** (${wl})`;
+        } else if (open) {
+          status = `⏳ Kicks off in ${timeUntilKickoff(m)}`;
+        } else {
+          status = '🔒 In progress / predictions closed';
         }
-        return `\`${m.id.toUpperCase()}\` ${m.home} vs ${m.away} · ${m.date}\n${status}`;
+
+        // Kick-off in UTC
+        const ko = new Date(m.kickoff).toUTCString().replace(':00 GMT', ' UTC');
+        return `\`${m.id.toUpperCase()}\` ${m.home} vs ${m.away}\n${ko}\n${status}`;
       });
 
       embeds.push(
@@ -48,17 +54,12 @@ module.exports = {
       );
     }
 
-    const last = embeds[embeds.length - 1];
-    last.setFooter({ text: 'Use /predict to make your picks · /matchstats for voting breakdown' });
+    embeds[embeds.length - 1].setFooter({ text: 'Predictions lock automatically at kick-off · /predict to make your picks' });
 
-    // Discord allows up to 10 embeds per message; send in batches if needed
     for (let i = 0; i < embeds.length; i += 10) {
       const batch = embeds.slice(i, i + 10);
-      if (i === 0) {
-        await interaction.editReply({ embeds: batch });
-      } else {
-        await interaction.followUp({ embeds: batch });
-      }
+      if (i === 0) await interaction.editReply({ embeds: batch });
+      else         await interaction.followUp({ embeds: batch });
     }
   },
 };
