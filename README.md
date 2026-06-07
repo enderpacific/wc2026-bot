@@ -86,7 +86,4 @@ Back this file up if you want to preserve data across restarts.
 For production deployments (Railway, Fly.io, VPS), mount a persistent volume  
 at the project directory so `db.json` survives redeploys.
 
-## Updating fixtures
 
-When the official 2026 draw is confirmed, edit `data.js` — the `GROUPS` array  
-at the top has all 24 matches. Update team names there and restart the bot.
